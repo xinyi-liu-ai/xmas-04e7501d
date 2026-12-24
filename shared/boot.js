@@ -65,6 +65,7 @@
       lock.classList.add("gone"); setTimeout(() => lock.remove(), 1000);
       await loadScript("shared/common.js");
       await loadScript("shared/music.js");
+      await loadScript("shared/models.js");
       await loadScript("shared/park.bundle.js");
       // 视频比较大，进去以后在后台慢慢解开；解开一个就换上去
       for (const p of vids) {
