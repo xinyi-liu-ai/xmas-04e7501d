@@ -28,7 +28,8 @@
   /* 底部操作 */
   .hud-bot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; text-align: center;
     padding: 40px 16px calc(18px + env(safe-area-inset-bottom)); transition: opacity 1.2s, transform 1.2s;
-    background: linear-gradient(180deg, transparent, rgba(6, 12, 30, .55)); }
+    background: linear-gradient(180deg, transparent, rgba(6, 12, 30, .55)); pointer-events: none; }
+  .hud-bot button { pointer-events: auto; }   /* 底栏本身不挡点击，树下的礼物才点得到 */
   .hidden-hud .hud-top, .hidden-hud .hud-bot, .shooting .hud-top, .shooting .hud-bot { opacity: 0; transform: translateY(10px); pointer-events: none; }
   .prog { display: flex; align-items: center; justify-content: center; gap: 7px; margin-bottom: 8px; }
   .prog i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255, 255, 255, .3); transition: .4s; }
@@ -157,7 +158,7 @@
     document.body.insertAdjacentHTML("beforeend", '<div class="nogl">3D 效果没能加载出来 😢<br><small>换 Safari 或 Chrome 打开试试</small></div>');
   });
 </script>
-<script>window.BOOT = {"salt":"g1RJiY+19JcWAp0Ovhmnnw==","iter":250000,"to":"昱晓","hint":"我们在一起的日子（4 位数字）","len":4};</script>
+<script>window.BOOT = {"salt":"cBBFTijatZ1Qf6O+sXaH9g==","iter":250000,"to":"昱晓","hint":"我们在一起的日子（4 位数字）","len":4};</script>
 <script src="shared/boot.js"></script>
 </body>
 </html>
