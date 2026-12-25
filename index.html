@@ -117,6 +117,58 @@
   .away #rideCap { opacity: 1; transition-delay: .8s; }
   #fade { position: fixed; inset: 0; z-index: 30; background: #05070d; opacity: 0; pointer-events: none; transition: opacity .5s ease; }
   #fade.on { opacity: 1; pointer-events: auto; }
+  @media (max-height: 700px) { #rail { gap: 4px; top: calc(150px + env(safe-area-inset-top)); } #rail i { width: 32px; height: 32px; } #rail span { font-size: 9px; } }
+  /* 手机横屏：按钮一列放不下，从右往左排成两三列 */
+  @media (max-height: 500px) and (orientation: landscape) {
+    #rail { top: calc(160px + env(safe-area-inset-top)); max-height: calc(100vh - 168px - env(safe-area-inset-top)); flex-wrap: wrap-reverse; align-content: flex-start; column-gap: 8px; }
+    body #guide { bottom: 146px; }
+  }
+  /* 愿望、提示可能比较长：手机上允许折行 */
+  .xt-toast { width: max-content; max-width: 88vw; white-space: normal; text-align: center; line-height: 1.55; }
+
+  /* 第一次进乐园的手势引导：奶白半透明胶囊，手指左右拖动；一碰屏幕就淡出 */
+  #guide { position: fixed; z-index: 15; left: 50%; bottom: max(178px, calc(24vh + env(safe-area-inset-bottom))); transform: translate(-50%, 14px); opacity: 0; pointer-events: none;
+    display: flex; align-items: center; gap: 6px; padding: 9px 20px 9px 10px; border-radius: 999px; white-space: nowrap; max-width: 94vw;
+    background: rgba(255, 248, 236, .8); color: #5c4a3c; font-size: 13px; letter-spacing: .06em;
+    box-shadow: 0 10px 34px rgba(4, 8, 22, .32), inset 0 0 0 1px rgba(255, 255, 255, .55);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: opacity .9s ease, transform .9s ease; }
+  #guide.on { opacity: 1; transform: translate(-50%, 0); }
+  #guide .gd-hand { position: relative; flex: none; width: 42px; height: 32px; }
+  #guide .gd-hand::before { content: ""; position: absolute; left: 3px; right: 3px; top: 5px; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, rgba(200, 145, 63, 0), rgba(200, 145, 63, .6), rgba(200, 145, 63, 0)); animation: gdTrail 2.4s ease-in-out infinite; }
+  #guide svg { position: absolute; left: 50%; top: 2px; width: 22px; height: 28px; margin-left: -11px; fill: #fffaf1; stroke: #c8913f; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+    transform-origin: 40% 90%; animation: gdDrag 2.4s ease-in-out infinite; }
+  #guide .gd-txt { line-height: 1.4; }
+  @keyframes gdDrag { 0%, 100% { transform: translateX(-12px) rotate(-9deg); } 50% { transform: translateX(12px) rotate(7deg); } }
+  @keyframes gdTrail { 0%, 100% { opacity: .25; transform: scaleX(.55); } 50% { opacity: 1; transform: scaleX(1); } }
+  @media (max-width: 360px) { #guide { font-size: 12px; letter-spacing: .02em; padding-right: 14px; } }
+
+  /* 摩天轮最高点的许愿卡片（不盖住天上的烟花；手机键盘弹出时由脚本把它往上挪） */
+  #wishCard { position: fixed; z-index: 70; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); width: min(340px, 88vw); transform: translate(-50%, 24px); opacity: 0; pointer-events: none;
+    padding: 18px 18px 15px; border-radius: 20px; text-align: center; background: rgba(255, 248, 236, .9); color: #5c4a3c;
+    box-shadow: 0 16px 50px rgba(4, 8, 22, .45), inset 0 0 0 1px rgba(255, 255, 255, .6); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    transition: opacity .5s ease, transform .5s cubic-bezier(.2, .9, .3, 1.1), bottom .25s ease; }
+  #wishCard.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  #wishCard h4 { margin: 0 0 4px; font-family: var(--serif); font-size: 16px; font-weight: 600; letter-spacing: .22em; color: #5c4a3c; }
+  #wishCard p { margin: 0 0 12px; font-size: 11.5px; letter-spacing: .06em; color: rgba(92, 74, 60, .62); }
+  #wishCard input { width: 100%; height: 42px; border-radius: 12px; border: 1px solid rgba(200, 145, 63, .45); background: rgba(255, 255, 255, .75);
+    color: #5c4a3c; text-align: center; font-family: var(--hand); font-size: 16px; outline: none; }
+  #wishCard input:focus { border-color: #c8913f; box-shadow: 0 0 0 3px rgba(200, 145, 63, .18); }
+  #wishCard input::placeholder { color: rgba(92, 74, 60, .4); }
+  #wishCard .wc-btns { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+  #wishCard .wc-btns button { height: 38px; padding: 0 20px; border-radius: 999px; font-size: 13px; letter-spacing: .12em; transition: transform .15s; }
+  #wishCard .wc-btns button:active { transform: scale(.95); }
+  #wishCard .wc-go { background: linear-gradient(180deg, #f3cf7f, #c8913f); color: #3a2a10; font-weight: 600; box-shadow: 0 4px 14px rgba(200, 145, 63, .35); }
+  #wishCard .wc-skip { color: rgba(92, 74, 60, .72); border: 1px solid rgba(92, 74, 60, .2); }
+
+  /* 读完信之后的结尾：界面先藏起来，右上角一个“跳过” */
+  .finale .hud-top, .finale .hud-bot, .finale #rail, .finale #musicBtn { opacity: 0; transform: translateY(10px); pointer-events: none; }
+  #finSkip { position: fixed; z-index: 50; top: calc(14px + env(safe-area-inset-top)); right: 14px; height: 34px; padding: 0 15px; border-radius: 999px;
+    border: 1px solid rgba(255, 244, 220, .3); background: rgba(10, 20, 45, .4); color: rgba(255, 244, 220, .85); font-size: 12px; letter-spacing: .12em;
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; pointer-events: none; transition: opacity .8s; }
+  .finale #finSkip { opacity: 1; pointer-events: auto; transition-delay: .6s; }
+  .xt-letter .fin-again { display: block; margin: 22px auto 2px; height: 36px; padding: 0 18px; border-radius: 999px; border: 1px solid rgba(200, 145, 63, .5);
+    color: #a0702a; font-size: 13px; letter-spacing: .12em; background: rgba(255, 255, 255, .4); }
 </style>
 </head>
 <body class="hidden-hud" data-page="park">
@@ -147,6 +199,7 @@
   <button type="button" data-a="ferris"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="7"/><circle cx="12" cy="10" r="1.2"/><path d="M12 3v14M5 10h14M7 5l10 10M17 5 7 15M9 21l3-11 3 11M7.5 21h9"/></svg></i><span>摩天轮</span></button>
   <button type="button" data-a="cabin"><i><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 9.5V20h14V9.5M10 20v-5h4v5M16 6V4h2v3.5"/></svg></i><span>进木屋</span></button>
   <button type="button" data-a="santa"><i><svg viewBox="0 0 24 24"><path d="M3 15h13l3-4M5 15l-1 3h14l2-2"/><path d="M8 15V9h5l2 6"/><circle cx="10" cy="6" r="1.6"/><path d="M17 8l2-3 2 3"/></svg></i><span>圣诞老人</span></button>
+  <button type="button" data-a="shake"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="7"/><path d="M6.6 17.4 5.5 21h13l-1.1-3.6M12 6.6v6.8M9 8.3l6 3.4M15 8.3l-6 3.4"/></svg></i><span>摇一摇</span></button>
   <button type="button" data-a="clean"><i><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></i><span>只看风景</span></button>
 </nav>
 <button type="button" class="pill" id="backBtn"><span class="ic">←</span><span class="lb">回到乐园</span></button>
@@ -154,6 +207,20 @@
 <div id="fade"></div>
 <div id="countdown"></div>
 <div id="flash"></div>
+<!-- 第一次进乐园的手势引导（只出现一次） -->
+<div id="guide" aria-hidden="true">
+  <span class="gd-hand"><svg viewBox="0 0 24 30"><path d="M9.2 15.5V5a1.9 1.9 0 0 1 3.8 0v8.6m0-1.4a1.8 1.8 0 0 1 3.6 0v1.6m0-.6a1.8 1.8 0 0 1 3.6 0v4.6c0 5.4-3.1 9.6-8 9.6h-.9c-2.5 0-4.2-1.1-5.6-3.1l-3-4.6a1.8 1.8 0 0 1 2.9-2.1l3.6 3.4"/></svg></span>
+  <span class="gd-txt">拖动转一转 · 双指放大 · 点点小人和房子</span>
+</div>
+<!-- 摩天轮最高点许愿 -->
+<div id="wishCard" role="dialog" aria-label="许个愿">
+  <h4>在最高点许个愿吧</h4>
+  <p>写下来，它会变成天上的一颗小星星</p>
+  <input maxlength="28" placeholder="我希望……" enterkeyhint="send">
+  <div class="wc-btns"><button type="button" class="wc-skip" data-a="skip">跳过</button><button type="button" class="wc-go" data-a="go">放飞 ✨</button></div>
+</div>
+<!-- 结尾动画的跳过键 -->
+<button type="button" id="finSkip">跳过 ›</button>
 
 <script>
   // 3D 场景万一没跑起来，给一句提示，别只剩黑屏
@@ -162,7 +229,7 @@
     document.body.insertAdjacentHTML("beforeend", '<div class="nogl">3D 效果没能加载出来 😢<br><small>换 Safari 或 Chrome 打开试试</small></div>');
   });
 </script>
-<script>window.BOOT = {"salt":"/YvFgAKYFJ8yDPkm1qU2iw==","iter":250000,"to":"昱晓","hint":"我们在一起的日子（4 位数字）","len":4};</script>
-<script src="shared/boot.js?v=fd8bc58002"></script>
+<script>window.BOOT = {"salt":"Yo8X1zujddyW0rQtOqDqDA==","iter":250000,"to":"昱晓","hint":"我们在一起的日子（4 位数字）","len":4,"pre":["d7efc786f9a1df15","f7e0797ca08815ce"]};</script>
+<script src="shared/boot.js?v=628f17d73b"></script>
 </body>
 </html>

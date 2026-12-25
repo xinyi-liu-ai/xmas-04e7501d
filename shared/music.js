@@ -1,12 +1,20 @@
-/* ============ 背景音乐：八音盒版《平安夜》（现场合成，不用音乐文件，双击打开也能响） ============
-   想换成自己的歌：把 mp3 放进 music/ 文件夹，在 memories.js 里写 music: "music/xxx.mp3"
-   页面右上角的 ♪ 按钮可以关掉；放回忆里的视频时音乐会自动压低 */
+/* ============ 背景音乐：真八音盒录音版《平安夜》（music/bg.mp3） ============
+   第 9 轮：心怡嫌合成的声音太电子，背景音乐改放真录音——一只 Sankyo 八音盒弹《Silent Night》（freesound 上的 CC0 录音，
+   剪了完整的 7 遍，约 2 分钟，从曲间停顿处剪开，首尾接得上，循环播放）。来源见 sfx/SOURCES.md。
+   怎么播：把 mp3 整个解码成 AudioBuffer，用 Web Audio 的 BufferSource 循环播放，接在 master 音量上。
+     · 不用 <audio> 元素：iPhone 上 HTMLAudio 的 volume 属性无效，压低（duck）和淡入淡出都做不了；走 Web Audio 就和音效同一条通道，duck 照常生效
+     · iPhone 静音拨片会把 Web Audio 静掉：这里把 navigator.audioSession.type 设成 "playback"（iOS 17+ 支持），拨了静音也照样响
+     · 线上加密版的地址用 XMEDIA_READY("music/bg.mp3") 取（boot.js 解开后给 blob 地址）；本地预览直接用 music/bg.mp3
+     · 文件下载或解码失败，才退回原来的合成八音盒（下面的乐谱和 tine）
+   页面右上角的 ♪ 按钮可以关掉；放回忆里的视频、圣诞老人唱歌、听心怡说话时音乐会自动压低（XMusic.duck）；切到后台暂停 */
 (function () {
   const C = window.XMAS_CONFIG || {};
   const AC = window.AudioContext || window.webkitAudioContext;
   const KEY = "xmas-music-off";
+  const REC = "music/bg.mp3";
   let ctx = null, master = null, bus = null, wantPlay = true, playing = false, timer = null;
-  let nextT = 0, step = 0, loop = 0, ducked = false, audioEl = null;
+  let nextT = 0, step = 0, loop = 0, ducked = false;
+  let recState = "", recBuf = null, recSrc = null, recBus = null;   // 录音：""→"loading"→"ready" / "fail"（退回合成）
   let muted = false; try { muted = localStorage.getItem(KEY) === "1"; } catch (e) {}
 
   /* ---------- 乐谱：6/8 拍，单位是八分音符 ---------- */
@@ -44,6 +52,24 @@
     const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 7200;
     bus.connect(lp); lp.connect(comp); lp.connect(rv); rv.connect(wet); wet.connect(comp);
     comp.connect(master); master.connect(ctx.destination);
+    recBus = ctx.createGain(); recBus.gain.value = 1.25; recBus.connect(master);   // 录音自带房间声，不再过合成用的混响
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    loadRec();
+  }
+  // 下载并解码八音盒录音；成功了如果该响就马上开始放，失败了退回合成
+  function loadRec() {
+    if (recState) return; recState = "loading";
+    const fail = () => { recState = "fail"; apply(); };
+    (window.XMEDIA_READY ? window.XMEDIA_READY(REC) : Promise.resolve(REC)).then((u) => {
+      if (!u) return fail();
+      return fetch(u).then((r) => { if (!r.ok) throw new Error(REC); return r.arrayBuffer(); })
+        .then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+        .then((b) => { recBuf = b; recState = "ready"; apply(); });
+    }).catch(fail);
+  }
+  function startRec() {
+    recSrc = ctx.createBufferSource(); recSrc.buffer = recBuf; recSrc.loop = true; recSrc.connect(recBus);
+    recSrc.start(ctx.currentTime + 0.05);
   }
   // 八音盒的一下：基音 + 几个泛音，快起慢落
   function tine(freq, t, vol, pan) {
@@ -83,17 +109,19 @@
   function apply() {
     const btn = document.getElementById("musicBtn");
     if (btn) { btn.classList.toggle("on", !muted && wantPlay); btn.setAttribute("aria-label", muted ? "打开音乐" : "关掉音乐"); }
-    if (audioEl) { audioEl.volume = target() ? (ducked ? 0.12 : 0.7) : 0; if (target() && audioEl.paused) audioEl.play().catch(() => {}); if (!target() && !ducked) audioEl.pause(); return; }
     if (!ctx) return;
     const v = target();
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setTargetAtTime(v, ctx.currentTime, v > 0.3 ? 0.9 : 0.35);
-    if (v > 0 && !playing) { playing = true; nextT = ctx.currentTime + 0.15; timer = setInterval(schedule, 100); schedule(); }
-    if (v === 0 && playing && muted) { setTimeout(() => { if (muted) { clearInterval(timer); playing = false; } }, 1500); }
+    if (v > 0 && !playing && recState !== "loading") {   // 录音还在下载就先等等，免得放半句合成又换成录音
+      playing = true;
+      if (recState === "ready") startRec();
+      else { nextT = ctx.currentTime + 0.15; timer = setInterval(schedule, 100); schedule(); }
+    }
+    if (v === 0 && playing && muted) { setTimeout(() => { if (muted && playing) { clearInterval(timer); if (recSrc) { try { recSrc.stop(); } catch (e) {} recSrc = null; } playing = false; } }, 1500); }
   }
   function unlockAudio() {
-    if (C.music && !audioEl) { audioEl = new Audio(C.music); audioEl.loop = true; audioEl.preload = "auto"; }
-    if (!C.music) { setup(); if (ctx && ctx.state === "suspended") ctx.resume(); }
+    setup(); if (ctx && ctx.state === "suspended") ctx.resume();
     apply();
   }
   // 浏览器要求先有一次点击才能出声：第一次点屏幕时把声音准备好
@@ -105,7 +133,7 @@
     if (e.target.tagName !== "VIDEO") return;
     setTimeout(() => { ducked = [...document.querySelectorAll("video")].some((v) => !v.paused); apply(); }, 50);
   }, true));
-  document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : (target() && ctx.resume()); if (audioEl && document.hidden) audioEl.pause(); else apply(); });
+  document.addEventListener("visibilitychange", () => { if (ctx) document.hidden ? ctx.suspend() : (target() && ctx.resume()); if (!document.hidden) apply(); });
 
   window.XMusic = {
     start() { wantPlay = true; unlockAudio(); },

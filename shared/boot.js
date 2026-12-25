@@ -30,9 +30,11 @@
   function runScript(text) {
     return new Promise((res, rej) => { const s = document.createElement("script"); s.src = URL.createObjectURL(new Blob([text], { type: "text/javascript" })); s.onload = res; s.onerror = rej; document.body.append(s); });
   }
-  function loadScript(src) {
-    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.body.append(s); });
+  // 几个页面脚本同时下载、按顺序执行（async=false）
+  function loadScripts(list) {
+    return Promise.all(list.map((src) => new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.async = false; s.onload = res; s.onerror = rej; document.body.append(s); })));
   }
+  const PAGE = ["shared/common.js", "shared/music.js", "shared/models.js", "shared/park.bundle.js"];
 
   /* ---------- 锁屏（样式沿用 common.css） ---------- */
   const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
@@ -46,6 +48,52 @@
   const dots = [...lock.querySelectorAll(".xt-dots i")], inner = lock.querySelector(".xt-lock-inner"), msg = lock.querySelector(".boot-msg");
   let val = "", busy = false;
   const paint = () => dots.forEach((d, i) => d.classList.toggle("on", i < val.length));
+
+  /* ---------- 趁输密码的工夫先下载：页面脚本（不含内容）、加密的目录和文字、树上小图（都是乱码） ---------- */
+  PAGE.forEach((f) => { const l = document.createElement("link"); l.rel = "preload"; l.as = "script"; l.href = f + ver(); document.head.append(l); });
+  const pre = {};
+  ["manifest", ...(B.pre || [])].forEach((id) => { const p = get(id); p.catch(() => {}); pre[id] = p; });
+  const take = (id) => { const p = pre[id]; delete pre[id]; return p ? p.catch(() => get(id)) : get(id); };
+
+  /* ---------- 照片、视频、音频：进门以后在后台按顺序解密，解开一个就能用一个 ----------
+     window.XMEDIA[p]        已经解开的 blob 地址（没解开时是 undefined）
+     window.XMEDIA_READY(p)  返回 Promise<地址>：解开了马上给；还没解开就插到最前面先解；不在加密清单里给 null
+     后台同时解 4 个；有人点名要的（XMEDIA_READY）另走 3 个快速通道，这时后台让到只剩 1 个 */
+  const media = {}, wait = {}, hi = [], lo = [];
+  let files = {}, runHi = 0, runLo = 0;
+  const typeOf = (p) => /\.mp4$/i.test(p) ? "video/mp4" : /\.mp3$/i.test(p) ? "audio/mpeg" : /\.m4a$/i.test(p) ? "audio/mp4" : "image/jpeg";
+  const entry = (p) => wait[p] || (wait[p] = (() => { let res; const pr = new Promise((r) => (res = r)); return { pr, res, started: false }; })());
+  function fetchMedia(p, fast) {
+    const w = wait[p]; w.started = true; fast ? runHi++ : runLo++;
+    const attempt = (n) => get(files[p]).then(dec).catch((e) => { if (n <= 0) throw e; return new Promise((r) => setTimeout(r, 1000)).then(() => attempt(n - 1)); });
+    attempt(2).then((buf) => { media[p] = URL.createObjectURL(new Blob([buf], { type: typeOf(p) })); delete wait[p]; w.res(media[p]); },
+      () => { delete wait[p]; w.res(null); })   // 网断了：先给 null，下次再要时重新取
+      .then(() => { fast ? runHi-- : runLo--; pump(); });
+  }
+  function pump() {
+    while (runHi < 3 && hi.length) { const p = hi.shift(); if (wait[p] && !wait[p].started) fetchMedia(p, true); }
+    const cap = hi.length || runHi ? 1 : 4;
+    while (runLo < cap && lo.length) { const p = lo.shift(); if (wait[p] && !wait[p].started) fetchMedia(p, false); }
+  }
+  function ready(p) {
+    if (media[p]) return Promise.resolve(media[p]);
+    if (!files[p]) return Promise.resolve(null);
+    const w = entry(p);
+    if (!w.started) { const k = hi.indexOf(p); if (k >= 0) hi.splice(k, 1); hi.unshift(p); soon(); }
+    return w.pr;
+  }
+  // 同一刻连着点名好几张时，等它们排好队再开始（不然先叫到的几张会抢先开工）
+  let queued = false;
+  const soon = () => { if (!queued) { queued = true; Promise.resolve().then(() => { queued = false; pump(); }); } };
+  // 后台顺序：音频（背景音乐最先）→ 每段回忆的第一张 → 其余照片和视频封面 → 视频
+  function queueAll() {
+    const all = Object.keys(files).filter((p) => /^(photos|videos|sfx|voice|music)\//.test(p));
+    const covers = new Set();
+    ((window.XMAS_CONFIG || {}).memories || []).forEach((m) => { const p = (m.photos && m.photos[0]) || m.photo; if (p) covers.add(p.replace(/\.mp4$/i, ".jpg")); });
+    const rank = (p) => p === "music/bg.mp3" ? 0 : /\.(mp3|m4a)$/i.test(p) ? 1 : covers.has(p) ? 2 : /\.jpg$/i.test(p) ? 3 : 4;
+    all.map((p, i) => [rank(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([, , p]) => { if (!media[p]) { entry(p); lo.push(p); } });
+    pump();
+  }
   lock.querySelector(".xt-pad").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b || busy) return;
     // 第一次按键时就把声音通道建好（手机浏览器只允许在点击里开声音）
@@ -61,32 +109,17 @@
     try {
       key = await deriveKey(pw);
       let manifest;
-      try { manifest = JSON.parse(te.decode(await dec(await get("manifest")))); }
+      try { manifest = JSON.parse(te.decode(await dec(await take("manifest")))); }
       catch (e) { if (!(await freshBoot())) throw e; key = await deriveKey(pw); manifest = JSON.parse(te.decode(await dec(await get("manifest")))); }
-      // 密码对了：解开文字和树上的小图
-      const [conf, thumbs] = await Promise.all([get(manifest.files["shared/memories.js"]).then(dec), get(manifest.files["shared/photos.js"]).then(dec)]);
-      msg.textContent = "正在取照片…";
-      const media = (window.XMEDIA = {});
-      const toBlob = async (p) => { const buf = await dec(await get(manifest.files[p])); media[p] = URL.createObjectURL(new Blob([buf], { type: /\.mp4$/i.test(p) ? "video/mp4" : /\.mp3$/i.test(p) ? "audio/mpeg" : "image/jpeg" })); };
-      const pics = Object.keys(manifest.files).filter((p) => /^(photos|videos)\/.*\.jpg$/i.test(p));
-      const auds = Object.keys(manifest.files).filter((p) => /\.mp3$/i.test(p));
-      const vids = Object.keys(manifest.files).filter((p) => /\.mp4$/i.test(p));
-      let n = 0;
-      await Promise.all(auds.map((p) => toBlob(p).catch(() => {})));
-      await Promise.all(pics.map((p) => toBlob(p).then(() => { msg.textContent = `正在取照片… ${++n} / ${pics.length}`; })));
+      // 密码对了：只等文字和树上的小图，照片视频音频都放到后台
+      const [conf, thumbs] = await Promise.all([take(manifest.files["shared/memories.js"]).then(dec), take(manifest.files["shared/photos.js"]).then(dec)]);
+      files = manifest.files; window.XMEDIA = media; window.XMEDIA_READY = ready;
       await runScript(te.decode(conf));
       await runScript(te.decode(thumbs));
       try { sessionStorage.setItem("xmas-unlocked", pw); } catch (e) {}
+      await loadScripts(PAGE.map((f) => f + ver()));
       lock.classList.add("gone"); setTimeout(() => lock.remove(), 1000);
-      await loadScript("shared/common.js" + ver());
-      await loadScript("shared/music.js" + ver());
-      await loadScript("shared/models.js" + ver());
-      await loadScript("shared/park.bundle.js" + ver());
-      // 视频比较大，进去以后在后台慢慢解开；解开一个就换上去
-      for (const p of vids) {
-        await toBlob(p).catch(() => {});
-        document.querySelectorAll(`video[data-p="${p}"]`).forEach((v) => { v.src = media[p]; });
-      }
+      queueAll();
     } catch (err) {
       key = null; msg.textContent = "";
       if (String(err && err.name) !== "OperationError" && !/manifest/.test(String(err))) { msg.textContent = "网络不太好，再输一次试试"; }
