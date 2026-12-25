@@ -61,7 +61,7 @@
      后台同时解 4 个；有人点名要的（XMEDIA_READY）另走 3 个快速通道，这时后台让到只剩 1 个 */
   const media = {}, wait = {}, hi = [], lo = [];
   let files = {}, runHi = 0, runLo = 0;
-  const typeOf = (p) => /\.mp4$/i.test(p) ? "video/mp4" : /\.mp3$/i.test(p) ? "audio/mpeg" : /\.m4a$/i.test(p) ? "audio/mp4" : "image/jpeg";
+  const typeOf = (p) => /\.mp4$/i.test(p) ? "video/mp4" : /\.mp3$/i.test(p) ? "audio/mpeg" : /\.m4a$/i.test(p) ? "audio/mp4" : /\.png$/i.test(p) ? "image/png" : "image/jpeg";
   const entry = (p) => wait[p] || (wait[p] = (() => { let res; const pr = new Promise((r) => (res = r)); return { pr, res, started: false }; })());
   function fetchMedia(p, fast) {
     const w = wait[p]; w.started = true; fast ? runHi++ : runLo++;
