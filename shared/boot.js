@@ -67,10 +67,12 @@
       const [conf, thumbs] = await Promise.all([get(manifest.files["shared/memories.js"]).then(dec), get(manifest.files["shared/photos.js"]).then(dec)]);
       msg.textContent = "正在取照片…";
       const media = (window.XMEDIA = {});
-      const toBlob = async (p) => { const buf = await dec(await get(manifest.files[p])); media[p] = URL.createObjectURL(new Blob([buf], { type: /\.mp4$/i.test(p) ? "video/mp4" : "image/jpeg" })); };
+      const toBlob = async (p) => { const buf = await dec(await get(manifest.files[p])); media[p] = URL.createObjectURL(new Blob([buf], { type: /\.mp4$/i.test(p) ? "video/mp4" : /\.mp3$/i.test(p) ? "audio/mpeg" : "image/jpeg" })); };
       const pics = Object.keys(manifest.files).filter((p) => /^(photos|videos)\/.*\.jpg$/i.test(p));
+      const auds = Object.keys(manifest.files).filter((p) => /\.mp3$/i.test(p));
       const vids = Object.keys(manifest.files).filter((p) => /\.mp4$/i.test(p));
       let n = 0;
+      await Promise.all(auds.map((p) => toBlob(p).catch(() => {})));
       await Promise.all(pics.map((p) => toBlob(p).then(() => { msg.textContent = `正在取照片… ${++n} / ${pics.length}`; })));
       await runScript(te.decode(conf));
       await runScript(te.decode(thumbs));
