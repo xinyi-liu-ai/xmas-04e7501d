@@ -111,6 +111,7 @@
     start() { wantPlay = true; unlockAudio(); },
     toggle() { muted = !muted; try { localStorage.setItem(KEY, muted ? "1" : "0"); } catch (e) {} wantPlay = true; unlockAudio(); return !muted; },
     get on() { return !muted && wantPlay; },
+    duck(b) { ducked = !!b || [...document.querySelectorAll("video")].some((v) => !v.paused); apply(); },   // 乐园里圣诞老人和芬达唱歌时压低背景音乐（extras.js）
   };
   // 一打开就试着放：有的浏览器允许直接出声；不允许的话，屏幕上第一次点击（比如按第一个密码数字）就会响起来
   unlockAudio();
