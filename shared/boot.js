@@ -15,7 +15,18 @@
     const u = new Uint8Array(buf);
     return crypto.subtle.decrypt({ name: "AES-GCM", iv: u.slice(0, 12) }, key, u.slice(12));
   }
-  const get = (id) => fetch("data/" + id + ".bin").then((r) => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); });
+  // 每次部署盐都会换，但 GitHub Pages 让浏览器缓存 10 分钟：一律先跟服务器核对一下，别拿到上一版的旧文件
+  const get = (id) => fetch("data/" + id + ".bin", { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); });
+  // 页面本身也可能是缓存里的旧版（盐对不上），这时去服务器拿最新的 BOOT 参数
+  async function freshBoot() {
+    try {
+      const html = await (await fetch(location.pathname + "?b=" + Date.now(), { cache: "no-store" })).text();
+      const m = html.match(/window\.BOOT = (\{.*?\});/); if (!m) return false;
+      const nb = JSON.parse(m[1]); if (nb.salt === B.salt) return false;
+      Object.assign(B, nb); return true;
+    } catch (e) { return false; }
+  }
+  const ver = () => "?v=" + encodeURIComponent(B.salt.slice(0, 10));
   function runScript(text) {
     return new Promise((res, rej) => { const s = document.createElement("script"); s.src = URL.createObjectURL(new Blob([text], { type: "text/javascript" })); s.onload = res; s.onerror = rej; document.body.append(s); });
   }
@@ -49,7 +60,9 @@
     msg.textContent = "正在打开…";
     try {
       key = await deriveKey(pw);
-      const manifest = JSON.parse(te.decode(await dec(await get("manifest"))));
+      let manifest;
+      try { manifest = JSON.parse(te.decode(await dec(await get("manifest")))); }
+      catch (e) { if (!(await freshBoot())) throw e; key = await deriveKey(pw); manifest = JSON.parse(te.decode(await dec(await get("manifest")))); }
       // 密码对了：解开文字和树上的小图
       const [conf, thumbs] = await Promise.all([get(manifest.files["shared/memories.js"]).then(dec), get(manifest.files["shared/photos.js"]).then(dec)]);
       msg.textContent = "正在取照片…";
@@ -63,10 +76,10 @@
       await runScript(te.decode(thumbs));
       try { sessionStorage.setItem("xmas-unlocked", pw); } catch (e) {}
       lock.classList.add("gone"); setTimeout(() => lock.remove(), 1000);
-      await loadScript("shared/common.js");
-      await loadScript("shared/music.js");
-      await loadScript("shared/models.js");
-      await loadScript("shared/park.bundle.js");
+      await loadScript("shared/common.js" + ver());
+      await loadScript("shared/music.js" + ver());
+      await loadScript("shared/models.js" + ver());
+      await loadScript("shared/park.bundle.js" + ver());
       // 视频比较大，进去以后在后台慢慢解开；解开一个就换上去
       for (const p of vids) {
         await toBlob(p).catch(() => {});
